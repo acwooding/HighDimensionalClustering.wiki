@@ -1,0 +1,1 @@
+Here are my takeaways from fruitful conversations this week about this topic. I want to write it down before I forget. 
