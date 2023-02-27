@@ -4,7 +4,11 @@ Everything I say below is a rough approximation of what's (hopefully) morally tr
 
 
 ## Rough Description of UMAP+HDBSCAN
-I'm going to think of UMAP+HDBSCAN as a series of algorithmic steps that go from $X \rightarrow U(X) \rightarrow V(X)  \rightarrow Y  \rightarrow \mathcal{C}$. Let's define those steps. (I won't define everything here, see the UMAP paper https://arxiv.org/abs/1802.03426 for proper definitions). In what follows, $k$ is a fixed positive integer. Usually small-ish as it defines the size of the local neighbourhood we are considering.
+I'm going to think of UMAP+HDBSCAN as a series of algorithmic steps that go from $X \rightarrow U(X) \rightarrow V(X)  \rightarrow Y  \rightarrow \mathcal{C}$. 
+
+<img src="https://user-images.githubusercontent.com/36967030/221672277-ff4dcd67-981d-414d-b341-07fb29bf469e.jpg" width="600" alt="UMAP+HDBCAN">
+
+Let's define those steps. (I won't define everything here, see the UMAP paper https://arxiv.org/abs/1802.03426 for proper definitions). In what follows, $k$ is a fixed positive integer. Usually small-ish as it defines the size of the local neighbourhood we are considering.
 
 ### Step 1: $X \rightarrow U(X)$
  Create the weighted, directed $k$-nearest neighbour graph: This step takes a set $X$ with a with a suitably defined distance $d$ (satisfying the properties of an extended pseudo-metric space) to $U(X)$, a weighted, directed, $k$-nearest neighbour graph. $U(X)$ is the union of all of the edges of the form $x \to x_i$ of weight $w_i$
