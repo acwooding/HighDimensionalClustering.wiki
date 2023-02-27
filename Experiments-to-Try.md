@@ -17,7 +17,7 @@ Intuitively, if $X$ lives on a manifold (say locally $\mathbb{R}^n$) the idea is
 ### Step 2: $U(X) \rightarrow V(X)$
 Symmetrize the graph $U(X)$ or glue edges together: In the graph $U(X)$ there are at most two edges between two points $x$ and $y$, and the edge weight $w(x, y)$ does not have to equal $w(y, x)$. $U(X)$ is the disjoint union of the neighbourhoods. In order to consistently embed $U(X)$ into Euclidean space, we need $d(x, y) = d(y, x)$, in other words, we need to symmetrize. Morally speaking, we're trying to start gluing together the neighbourhoods by gluing edges together.
 
-There are a few options for this. Borrowing from fuzzy set theory, the UMAP paper describes how and why UMAP uses a fuzzy union of of the edges. This amounts to computing the adjacency matrix $B$ of $V(X)$ as $B = A + A^T - A * A^T$ where $*$ is entry-wise multiplication. Another option which Valerie used in her experiments that she presented in her talk is fuzzy intersection.
+There are a few options for this. Borrowing from fuzzy set theory, the UMAP paper describes how and why UMAP uses a fuzzy union of of the edges. This amounts to computing the adjacency matrix $B$ of $V(X)$ as $B = A + A^{T} - A \circ A^{T}$ where $\circ$ is entry-wise multiplication. Another option which Valerie used in her experiments that she presented in her talk is fuzzy intersection.
 
 ### Step 3: $V(X) \rightarrow Y$
 Projecting $V(X)$ onto $\mathbb{R}^m$ or embedding the graph $V(X)$ into $\mathbb{R}^m$: For a low(er) dimension $m$, the final step of UMAP is to create $Y \subset \mathbb{R}^m$, an embedding of the nodes of $V(X)$, which by virtue of the steps $X \rightarrow U(X) \rightarrow V(X)$ is also a projection/embedding of $X$ and $U(X)$. According to the UMAP paper, $Y$ is solved for by taking initializing the embedding with a spectral embedding (determined by $B$) and the optimizing a force-directed graph layout where the attracting and repulsive forces are chosen so that a solution will minimize the fuzzy set cross entropy between $(V(X), w_X)$ where $w_X$ is the weights of $V(X)$ considered as a fuzzy set membership function, and $(V(Y), w_Y)$ where $w_Y$ is the fuzzy set membership function coming from the weights of $V(Y)$.
@@ -61,21 +61,23 @@ This is a relatively easy experiment to run, since HDBSCAN as is can be handed a
 
 ### Experiment #2: Evaluate UMAP(+HDBSCAN) as a graph embedding(clustering) algorithm
 
-In trying to think of examples that would be easy to reason about where going from $V(X) \rightarrow \mathcal{C}$ directly instead of going through $Y$, I started thinking about UMAP as a graph embedding algorithm. That is, let $X$ be a graph with an extended pseudo-metric on it. Then directly out of the box, UMAP is a graph embedding algorithm. Choosing $X$ to be a graph seemed like an obvious way to generate examples of $X$ where passing through $Y$ could easily break a lot of important information that you would want to encode in its clusters.
+In trying to think of examples that would be easier to reason about the impact of going from $V(X) \rightarrow \mathcal{C}$ directly instead of going through $Y$, I started thinking about UMAP as a graph embedding algorithm. That is, let $X$ be a graph with an extended pseudo-metric $d$ on it. Then directly out of the box, UMAP is a graph embedding algorithm. Choosing $X$ to be a graph seemed like an obvious way to generate examples of $X$ where passing through $Y$ could easily break a lot of important information that you would want to encode in its clusters.
 
 It's worth noting, that $X$ could also be a hypergraph with an extended pseudo-metric on it, so UMAP(+HDBSCAN) is also a hypergraph embedding(clustering) algorithm.
 
-This is interesting since it is an obvious application that stretches UMAP outside of the notion of manifold learning, but where it's topological foundations still apply in ways that can be simply reasoned with. This makes sense in the same way that Algebraic Geometry is an extension of Differential Geometry where you give up the manifold structure and maintain the algebraic formalism. Graphs seem like the starter candidate to play with in exploring what happens when you pick a nice topological object (with lots of distances to choose from) that doesn't have any intrinsic relationship with Euclidean space.
+This is generally interesting since it is an obvious application that stretches UMAP outside of the notion of manifold learning, but where it's topological foundations still apply in ways that can be simply reasoned with. This makes sense in the same way that Algebraic Geometry is an extension of Differential Geometry where you give up the manifold structure and maintain the algebraic formalism. Graphs seem like the starter candidate to play with in exploring what happens when you pick a nice topological object (with lots of distances to choose from) that doesn't have any intrinsic relationship with Euclidean space.
+
+Back to thinking about why graphs could be a nice example to think about the impact of going through $Y$. The "cost" of going through $Y$ depends on how destructive the low-dimension is on the layout of triangles from $V(X)$; that is, to preserve the triangle inequality, points have to be put closer together than they should be in a dimension lower than the ambient dimension of $X$ (or really $V(X)$, since the embedding depends only on $V(X)$). But we also want to separate this from the cost/benefit of going through $V(X)$. Depending on the choice of $d$, (and depending on the construction of $U(X)$ and $V(X)$...see ideas below for ways to modify this), $X \rightarrow U(X) \rightarrow V(X)$ are maps between graphs, and it seems useful to me to think about breaking apart the steps when I can step away from Euclidean space and the intuition there and use only basic topological information in thinking about what information gets lost from $X \rightarrow V(X)$ vs. $V(X) \rightarrow Y$.
 
 Aside from trying to find minimal examples to highlight what "breaks" if you go through $Y$, I'm generally interested in how to adapt this approach to the world of graphs, since this gives a graph and hypergraph clustering algorithm that isn't a partitioning, and can be adapted many ways depending on the choice of distance that is selected. I'm interested in how these approaches be leveraged on social network type graphs/hypergraphs.
 
-I've heard that distances based on random walk or commute distance calculations have been tried in the past to do this. I didn't get a chance to corner any of the folks who would know in detail what's been done in this area before, but to the best of my knowledge a thorough evaluation of UMAP+HDBSCAN as a graph embedding/clustering algorithm hasn't been done. I intend to do more digging on this.
+I've heard that distances based on random walk or commute distance calculations have been tried in the past to do graph embeddings using UMAP. I didn't get a chance to corner any of the folks who would know in detail what's been done in this area before, but to the best of my knowledge a thorough evaluation of UMAP+HDBSCAN as a graph embedding/clustering algorithm hasn't been done. I intend to do more digging on this.
 
 At the same time, we've already thought about $V(X) \rightarrow Y \rightarrow \mathcal{C}$ as a weighted graph embedding algorithm (by forgetting about the previous steps and applying the graph layout and clustering steps). I'm also curious how this trucated part of this algorithm fares if $V(X)$ is replaced by $X$ where $X$ is a weighted graph.
 
 Now to formulate the experiments here. There are many choices of families of graphs $X$ and distances to choose from. I'd like to start with choices that are easy to compute or where the idea of a local neighbourhood makes sense and to try and understand how the choice of distance impacts what local structures are being preserved. Here are some distances to try:
 
-* The distance matrix is the adjacency matrix. This is (should be) a degenerate example. The adjacency matrix gives a binary notion of distance that preserves single step neighbours only. Technically to be an ep metric, the distances should be 1 (or the weight) if we're neighbours, 0 to myself, and $\infty$ if we're not. Otherwise it breaks the triangle inequality. (I'm also curious what happens if I just put the adjacency matrix in as the distance matrix even though it breaks the triangle inequality. Does it encode anything or completely break?)
+* The distance matrix is a (modified) adjacency matrix. This is a degenerate example. The adjacency matrix gives a binary notion of distance that preserves single step neighbours only. Technically to be an ep metric, the distances should be 1 (or the weight) if we're neighbours, 0 to myself, and $\infty$ if we're not. At first guess this should turn $k$-cliques into connected components and detroy all other information. (I'm also curious what happens if I just put the adjacency matrix in as the distance matrix even though it breaks the triangle inequality. Does it encode anything or completely break?)
 * $n$-hop distance for different small $n$
 * Other standard path-based distances
 * Personalized page rank (PPR): This was suggested as it has a nice flavour of a capturing a local point of view that likely contains information that one would want to preserve for link prediction tasks. This is also likely to encode local community structure in ways that may translate to preserving modularity upon clustering.
@@ -90,29 +92,48 @@ As for datasets to try (in escalating levels of difficulty):
 
 It would be good to do some baseline benchmarking as a graph embedding and clustering algorithm to see if any of the distance choices seem to be worth pursuing further. In theory, there ought to be an appropriate distance for whatever local property we want to preserve in the embedding and in the clustering depending on the task. I'm sure there's existing work with some of these combinations, so I'm hoping to find out what I can about what's already been done here.
 
-### Experiment #3: Vary how to get from $V(X)$ to $\mathcal{C}$ as a graph clustering algorithm
+### Experiment #3: Continue varying how to get from $V(X)$ to $\mathcal{C}$ as a graph clustering algorithm
 
-This combines Valerie's existing work, Experiment #1 and Experiment #2. It's a way at trying to better understand what information gets lost when going through $Y$. Furthermore, $X \rightarrow V(X) \rightarrow \mathcal{C}$ on a graph now becomes an algorithm purely based on topological information in the sense that we've now dropped all reference Euclidean space. The hope is that by this point we will be able to better articulate what's going on from $V(X)$ to $\mathcal{C}$ without reference to $Y$.
+This combines Valerie's existing work, Experiment #1 and Experiment #2. It's a way at trying to better understand what information gets lost when going through $Y$. Furthermore, $X \rightarrow V(X) \rightarrow \mathcal{C}$ on a graph now becomes an algorithm purely based on topological information in the sense that we've now dropped all reference Euclidean space. The hope is that by this point (after Experiment #1 and Experiment #2) we will be able to better articulate what's going on from $V(X)$ to $\mathcal{C}$ without reference to $Y$ so we can make more informed choices about how to further Valerie's existing work.
 
-### Experiment #4: Stability results for UMAP on graphs
-XXX FOrmerly #7
 
-### Experiment #5: Augmenting other graph clustering algorithms with UMAP based ideas
+### Experiment #4: Augmenting other graph clustering algorithms with UMAP based ideas
 
 A particuarly interesting example amongst the combinations listed in Experiment #2 and #3 is using $X$ with PPR and using Louvain for the $V(X) \rightarrow \mathcal{C}$ step. There was an idea to take that even further. That is, replace the $X \rightarrow V(X)$ step, but borrow the idea of giving $X$ weights based on the structures you want to preserve as input to a graph clustering algorithm. So for example, taking $X$ with PPR to define the weights on the graph and then run Louvain.
 
-### Experiment #5: Varying $k$
+### Experiment #5: Stability results for UMAP on graphs
+
+Stability results for UMAP exist already as a dimension reduction algorithm. Part of this would be extending this work to what it means practically on graphs. But on graphs we can also ask more questions that don't make sense when $X$ is not a graph.
+
+For the following questions, fix a $d$ and a $k$.
+
+* When is $X \rightarrow V(X)$ the identity map?
+* How many degrees of freedom do we have in $X$ so that $V(X)$ is preserved? In other words, what functions on graphs $g$ can we apply so that $V(X)= V(g(X))$ (or is isomorphic to)? This gives us as way to generate families of graphs with the same embeddings and clusterings under UMAP and HDBSCAN no matter what the choice for the step from $V(X) \rightarrow \mathcal{C}$ is, thus to some extent quatantifying the impact and contribution of the step $X \rightarrow V(X)$.
+* If we fix $X$ and let $d$ vary, which $(X, d)$s map to the same $V(X)$?
+
+These are all ways of seeing what's in the coset space of the map from ep-metric spaces to the objects $V(X)$ which is a giant space where $(X, d)$ could come from images, graphs, vector spaces, text embeddings, or really any set you can define a distance on.
+
+**Note:** The answer to this question will change as we vary $X \rightarrow V(X)$ below, which is additional motivation for understanding this. $V(X)$ is currently a 1st order approximation of the theoretical object we'd like for $V(X)$, which, as long as it's a reasonably good approximation, makes things way better computationally. Furthermore, there's a dependence on a global $k$ that in topological terms isn't strictly necessary. Answering this question helps to understand the impact of changing how we go from $X \rightarrow V(X)$ in the ways outlined below.
+
+
+### Experiment #6: Varying $k$
 
 Now we start to get into the ideas that start to change how the $X \rightarrow U(X) \rightarrow V(X)$ steps work in general. There was an idea to vary $k$ based on local graph information. This could be done (by motivation from how ECG work) by iterative steps to refine $U(X)$. In particular, there's no formal reason for $k$ to be fixed other than the problem of deciding how to pick $k$ for each $x$ seems expensive and subject to the curse of dimensionality which is what we're trying to find a solution to.
 
-### Experiment #6: Use a combination of balls and neighbours to create $U(X)$
-
-This seems like the most tractable version of Experiment #5.
-
-### Experiment #7: Change the symmetrization/glueing function from $U(X) \rightarrow V(X)$
-
-The last slide of this talk by Rick explains in theory how to do it: https://www.uwo.ca/math/faculty/jardine/lectures/UMAP-work-math.pdf
-
-I haven't wrapped my mind around how one would implement this and what it means for the weights (i.e. how to compute this from the adjacency matrix $A$).
+One particularly promising way to do this would be to use a combination of balls and neighbours to create $U(X)$. This seems like the most tractable way to start with varying $k$. In this case $U(X)$ has up to $k$-edges for each $x$ (this may even be necessary to have a good algorithm on graphs when there exist small connected components and/or outlier points, how do you even define a $k^{th}$-neighbour when it doesn't exist?). There are good theoretical reasons for wanting to try this, and an example where we'd expect this to do better is on stellar charts. This seems easy enough to try. It would be good to know when it's worth the cost of the extra step to vary $k$ and how much more expensive it is in practice.
 
 ### Other experiments and things to think about
+
+Here are some ideas that I won't expand on but don't want to forget about.
+
+* **Experiment #7**: Change the symmetrization/glueing function from $U(X) \rightarrow V(X)$: The last slide of this talk by Rick explains in theory how to do it: https://www.uwo.ca/math/faculty/jardine/lectures/UMAP-work-math.pdf . I haven't wrapped my mind around how one would implement this and what it means for the weights (i.e. how to compute this from the adjacency matrix $A$).
+
+* **Experiment #8**: Describe which graph structures one would want to preserve in $Y$ in a way that can be used to help inform a general theory of dimension reduction.
+
+* **Experiment #9**: Assuming any of this bears fruit for graphs, extend this to hypergraphs.
+
+* **Experiment #10**: This is as much as question as an experiment. Why not directly optimize the cross-entropy between $V(X)$ and $Y$ as opposed to between $V(X)$ and $V(Y)$? (or does it?) If it doesn't work as is, could $V(X)$ be changed appropriately to make it make sense?
+
+* **Experiment #11**: (Direct question from Leland's talk) What is a topological definition of clustering on graphs? For example, in the case of trying to cluster communities, how can one reformulate modularity topologically?
+
+* **Experiment #12**: (Direct question from Leland's talk) What is a topologically motivated algorithm that clusters high dimensional data? (This is the general overaching question that encompases all of the above experiments and work).
