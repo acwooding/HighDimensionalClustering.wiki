@@ -6,10 +6,12 @@ In this experiment, I'm interested in UMAP as a graph embedding (clustering) alg
 
 The goal of this experiment is **not** to figure out what UMAP(+HDBSCAN) **should** do as a graph algorithm, but to quantify what it already does do and establish baselines before messing with anything. Any attempts to improve the algorithm in the graph setting should then be expected to outperform these baselines. Since there are no mathematical obstructions to using UMAP on graphs, it will be interesting to see how closely the code aligns with the math. I don't expect this to be perfect, since UMAP was designed and optimized for dimension reduction on vector spaces, and not on a discrete object like a graph. I'm hoping to pick some examples that will help us see the gaps between what it was designed to do and what it can do, and eventually, help to determine what it *should* do, both on graphs and in the context of learning from it to improve high dimensional clustering.
 
-## Adjacency as Similarity on Simple Graphs
-In my initial foray into this, I'm picking the simplest examples I can think of. So first off, let $X$ be a simple graph. Define the distance/similarity on the graph by adjacency. That is: $d(x, y) = 1$ if $x$ is adjacent to $y$, $d(x, x) = 0$ and $d(x, y) = \infty$ otherwise. Intuition suggests this is a reasonable thing to do, since the basic building block of a graph is to say that $x$ and $y$ are similar or related if there is an edge connecting them. In this way, we are communicating to UMAP to consider two nodes similar if they are adjacent.
+Because of the simplicity of these examples, I don't expect any of this to be new to the experts, but it's a way for me to build intuition, find gotchas that would impact results down the line, and share with others who are starting out on thinking about this since I don't see these examples written down already.
 
-Mathematically (as far as I understand at the moment), given the weight formula for UMAP, we expect the steps $X \rightarrow U(X) \rightarrow V(X)$ to work as follows with a fixed parameter `n_neighbours = k`.
+## Adjacency as Similarity on Simple Graphs
+In my initial foray into this, I'm picking the simplest examples I can think of. So first off, let $X$ be a simple graph. Define the distance/similarity on the graph by adjacency. That is: $d(x, y) = 1$ if $x$ is adjacent to $y$, $d(x, x) = 0$ and $d(x, y) = \infty$ otherwise. Intuition suggests this is a reasonable thing to do, since the basic building block of a graph is to say that $x$ and $y$ are related (aka. similar) if there is an edge connecting them. In this way, we are communicating to UMAP to consider two nodes similar if they are adjacent.
+
+Mathematically (as far as I understand at the moment), I'd expect the steps $X \rightarrow U(X) \rightarrow V(X)$ to work as follows with a fixed parameter `n_neighbours = k`.
 
 1. $\bf{X \rightarrow U(X)}$: For a node $x$, if $x$ has degree less than $k$, then $x$ has an outgoing edge to each of its neighbours in $U(X)$. If $x$ has degree $k$ or higher, then we pick $k-1$ of its neighbours (by definition in UMAP, $x$ is considered its own nearest neighbour), and $x$ has an outgoing edge to each of these $k-1$ neighbours in $U(X)$. There is no canonical way to break ties between neighbours, so for now, assume that the choice of of the $k-1$ subset of neighbours aside from myself is random.
 1. **$\bf{U(X) \rightarrow V(X)}$:** We'll highlight the two possible extremes here. If we combine edges via fuzzy union, then we are dropping the direction on edges, that is, there is an edge between $x$ and $y$ if $x \rightarrow y$ or $y \rightarrow x$. If we combine edges via fuzzy intersection, then we only keep bidirectional edges, that is, there is an edge between $x$ and $y$ if $x \rightarrow y$ and $y \rightarrow x$.
@@ -45,7 +47,7 @@ Let's try modifying the distance matrix to "fake" randomly choosing the nearest 
 Here's the embedding $Y$ (with fuzzy union):
 <img src="images/2000_complete_embedding_random.png">
 
-At this point, basically everything seems to work as one would expect from the math description given [above](#adjacency-as-similarity-on-simple-graphs). (Checking this can be seen in the notebook). The number of edges in $V(X)$ (depending on the choice of fuzzy intersection or union) is consistent with what we'd expect from an $n$ choose $k$ type argument and whether we keep all edges or only bidirectional edges when we simplify the graph. I'll admit that I was pleasantly surprised that this was as easy as it was to do.
+At this point, basically everything seems to work as one would expect from the math description given [above](#adjacency-as-similarity-on-simple-graphs). (Checking this can be seen in the notebook). The number of edges in $V(X)$ (depending on the choice of fuzzy intersection or union) is consistent with what we'd expect from an $n$ choose $k$ type argument and whether we keep all edges or only bidirectional edges when we simplify the graph. I'll admit that I was pleasantly surprised that this was as easy as it was to do. In short, we can move on to the next step.
 
 I won't display the results of fuzzy intersection, because this pretty much breaks the layout algorithm in all cases. The layout step $V(X) \rightarrow Y$ doesn't lay out disconnected points, and since $V(X)$ is mostly singletons after the fuzzy intersection step, there are hardly any points left. In particular, by randomly choosing 9 neighbours from 2000 possibilities to create $U(X)$, there are very few bidirectional edges (roughly 86), so almost all of the points are singletons, and the embedding consists of laying out the connected pairs of points.
 
@@ -58,3 +60,12 @@ Here are a couple of other options for how to break ties for the nearest neighbo
 * Another option is to leave out all of the neighbours that are tied. In the case of an $n$-simplex, then $V(X)$ is a completely disconnected graph on $n$-nodes. This retains no connection information from a highly connected object, so is also likely not what we want in cases where there are a lot of ties for $k^{th}$ nearest neighbour. Since UMAP depends on having at least a first neighbour, this could completely break in other ways as well (which I haven't tested out). As with the previous case, this is likely ok and maybe even what we want when there are very few ties, but will be problematic when there exist a lot of ties.
 
 Every other option is something between these two extremes. Randomly filling out the $k$ neighbours from the tied choices seems like a reasonable solution to this and doesn't add computational complexity to latter stages of the algorithm since everything has the right number of neighbours. Furthermore, this seems to give a nice and reasonable result on the $n$-simplex.
+
+### Example: Highly connected graph
+
+Let's move on to an example where we can start to understand the impact of the choice of $k$. Let's pick a toy example where we have 100 nodes and the degree distribution is normal around 70(ish), big enough to see the effects of varying $k$, but small enough to still look at. This experiment is found in Notebooks 16-UMAP-on-graphs-2.ipynb. (This example is randomly generated, so the mean is slightly different every time I run it).
+
+
+XXX Insert the degree distribution
+
+To try and understand what $k$ is doing, I'd like to see what varying $k$ does with respect to how $X \rightarrow V(X)$ preserves cliques. In other words, how does it treat the embedded $n$-complete graphs.
