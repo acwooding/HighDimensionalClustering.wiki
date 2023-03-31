@@ -18,6 +18,18 @@ Mathematically (as far as I understand at the moment), I'd expect the steps $X \
 
 In short, $V(X)$ is a subgraph of $X$ with same nodes, and where the parameter $k$ mediates which edges of $X$ are kept in $V(X)$. In this way, the parameter $k$ acts like a threshold that treats nodes with degree at least $k$ differently that nodes with degree less than $k$, that is, nodes with degree $k$ and more can be considered *high degree nodes*. From what I understand, it is not unusual with graph algorithms to treat high degree nodes differently than lower degree nodes, lest the high degree nodes dominate the result of an embedding/clustering.
 
+With this choice of $d$, the uniform local density assumption of UMAP translates to uniform degree, that is, assumming that every node has "local" degree $k$.
+
+Abstracting this away from the UMAP infrastructure, the algorithm (assuming fuzzy union) in this situation looks like this:
+
+1. Trim edges between high-degree nodes (aka. nodes with degree greater than or equal to $k$) by forcing each high-degree node to randomly select $k-1$ of its neighbours to preserve (this choice happens independently for each high-degree node). Note: each low-degree node preserves all of its neighbours.
+2. Apply a force directed layout to the resulting subgraph
+3. (Optionally) Apply HDBSCAN to the resulting graph embedding
+
+**Question:** Is there an existing graph embedding/layout algorithm that does this? Basically this adds a pre-processing step before the layout step to reduce the contribution of high-degree nodes before doing the layout. If not exactly this, something similar?
+
+It's also worth noting that by mimicking the generally low value of $k$ in UMAP, $k$ can be low enough that the default settings could often make every node a high-degree node.
+
 ### Example: $n$-complete graph
 Let's check what happens when we try to apply this to an $n$-complete graph in code. Topologically, this represents the 1-skeleton of an $n$-simplex, making it a natural starting place from the point of view of the theoretical backing for UMAP.
 
@@ -61,11 +73,65 @@ Here are a couple of other options for how to break ties for the nearest neighbo
 
 Every other option is something between these two extremes. Randomly filling out the $k$ neighbours from the tied choices seems like a reasonable solution to this and doesn't add computational complexity to latter stages of the algorithm since everything has the right number of neighbours. Furthermore, this seems to give a nice and reasonable result on the $n$-simplex.
 
-### Example: Highly connected graph
+### Example: Another toy example
 
-Let's move on to an example where we can start to understand the impact of the choice of $k$. Let's pick a toy example where we have 100 nodes and the degree distribution is normal around 70(ish), big enough to see the effects of varying $k$, but small enough to still look at. This experiment is found in Notebooks 16-UMAP-on-graphs-2.ipynb. (This example is randomly generated, so the mean is slightly different every time I run it).
+Let's move on to an example where we can start to understand the impact of the choice of $k$ by dropping some edges from the complete graph. Let's pick a toy example where we have 100 nodes and the degree distribution is normal around 50(ish), big enough to see the effects of varying $k$, but small enough to still look at. This experiment is found in Notebooks 16-UMAP-on-graphs-2.ipynb. (This example is randomly generated, so the mean is slightly different every time I run it). This example is mainly here to make sure that I'm using and writing code correctly before moving on to benchmark datasets.
 
-
-XXX Insert the degree distribution
+<img src="images/100_hc_deg_distribution.png">
 
 To try and understand what $k$ is doing, I'd like to see what varying $k$ does with respect to how $X \rightarrow V(X)$ preserves cliques. In other words, how does it treat the embedded $n$-complete graphs.
+
+The following table displays the percentage of $n$-cliques preserved at different $k$ values (clique size is along the top, $k$ is along the side). We start with $n=2$ to also display how edges are preserved.
+
+<table border="1" class="dataframe"> <thead>    <tr style="text-align: right;">      <th></th>      <th>2</th>      <th>3</th>      <th>4</th>      <th>5</th>      <th>6</th>      <th>7</th>      <th>8</th>      <th>9</th>    </tr>  </thead>  <tbody>    <tr>      <th>3</th>      <td>11</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>8</th>      <td>28</td>      <td>2</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>13</th>      <td>44</td>      <td>8</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>18</th>      <td>58</td>      <td>18</td>      <td>3</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>23</th>      <td>70</td>      <td>34</td>      <td>10</td>      <td>2</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>28</th>      <td>80</td>      <td>50</td>      <td>24</td>      <td>8</td>      <td>2</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>33</th>      <td>87</td>      <td>65</td>      <td>41</td>      <td>21</td>      <td>8</td>      <td>2</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>38</th>      <td>93</td>      <td>81</td>      <td>64</td>      <td>45</td>      <td>28</td>      <td>15</td>      <td>7</td>      <td>2</td>    </tr>    <tr>      <th>43</th>      <td>97</td>      <td>92</td>      <td>84</td>      <td>73</td>      <td>60</td>      <td>45</td>      <td>28</td>      <td>9</td>    </tr>    <tr>      <th>48</th>      <td>99</td>      <td>98</td>      <td>97</td>      <td>94</td>      <td>91</td>      <td>87</td>      <td>82</td>      <td>70</td>    </tr>    <tr>      <th>53</th>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>    </tr>  </tbody></table>
+
+
+To make sense of this, we compare it with randomly removing the same number of edges from a graph as at every $k$ value and call this graph $R(X)$.
+
+Here's the results for preserving cliques when randomly removing the same number of edges:
+
+<table border="1" class="dataframe">  <thead>    <tr style="text-align: right;">      <th></th>      <th>2</th>      <th>3</th>      <th>4</th>      <th>5</th>      <th>6</th>      <th>7</th>      <th>8</th>      <th>9</th>    </tr>  </thead>  <tbody>    <tr>      <th>3</th>      <td>11</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>8</th>      <td>28</td>      <td>2</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>13</th>      <td>44</td>      <td>8</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>18</th>      <td>58</td>      <td>19</td>      <td>3</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>23</th>      <td>70</td>      <td>35</td>      <td>12</td>      <td>3</td>      <td>0</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>28</th>      <td>80</td>      <td>51</td>      <td>26</td>      <td>10</td>      <td>3</td>      <td>0</td>      <td>0</td>      <td>0</td>    </tr>    <tr>      <th>33</th>      <td>87</td>      <td>66</td>      <td>43</td>      <td>24</td>      <td>11</td>      <td>4</td>      <td>1</td>      <td>1</td>    </tr>    <tr>      <th>38</th>      <td>93</td>      <td>82</td>      <td>68</td>      <td>52</td>      <td>38</td>      <td>26</td>      <td>17</td>      <td>9</td>    </tr>    <tr>      <th>43</th>      <td>97</td>      <td>93</td>      <td>87</td>      <td>79</td>      <td>70</td>      <td>62</td>      <td>55</td>      <td>52</td>    </tr>    <tr>      <th>48</th>      <td>99</td>      <td>98</td>      <td>97</td>      <td>95</td>      <td>93</td>      <td>91</td>      <td>88</td>      <td>83</td>    </tr>    <tr>      <th>53</th>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>      <td>100</td>    </tr>  </tbody></table>
+
+At first glance, it looks like there are more cliques preserved in the random removal of edges than in the UMAP version, especially with the larger cliques. (Note that by construction, the number of 2-cliques are identical between them).
+
+And here are the corresponding plots:
+<img src="images/100_hc_cliques.png">
+
+<img src="images/100_hc_cliques_rx.png">
+
+And here's the mean and variance on the degrees for varying choices of $k$:
+
+$R(X)$
+
+    3:, mean: 5.8, variance:4.14
+    8:, mean: 14.78, variance:10.671599999999998
+    13:, mean: 22.82, variance:11.427599999999998
+    18:, mean: 29.86, variance:17.820399999999996
+    23:, mean: 35.98, variance:24.2596
+    28:, mean: 40.98, variance:22.599599999999995
+    33:, mean: 44.66, variance:23.104400000000005
+    38:, mean: 47.9, variance:22.109999999999996
+    43:, mean: 49.86, variance:24.100399999999993
+    48:, mean: 50.84, variance:22.534399999999994
+
+
+$V(X)$
+
+    3:, mean: 5.8, variance:2.68
+    8:, mean: 14.78, variance:5.4916
+    13:, mean: 22.82, variance:8.927600000000002
+    18:, mean: 29.86, variance:9.260399999999999
+    23:, mean: 35.98, variance:11.179599999999995
+    28:, mean: 40.98, variance:11.399599999999998
+    33:, mean: 44.66, variance:13.404399999999999
+    38:, mean: 47.9, variance:14.39
+    43:, mean: 49.86, variance:17.3204
+    48:, mean: 50.84, variance:21.654399999999995
+
+Note that the same mean degree for $R(X)$ and $V(X)$ confirms that we removed the correct number of edges each time.
+
+While this is only an anecdotal comparison, it's enough to start to get a sense of some of what's going on. Something interesting happens with the degree distribution, in particular, the UMAP case keeps the variance of the degree distribution lower than random removal of edges. This sounds obvious in retrospect as UMAP is trying to give every node  of $V(X)$ a fuzzy degree $k$, and is consistent with the idea that in this case, uniform local density translates to uniform degree. In other words, I haven't botched the code too badly anwhere as the results are consistent with what I'd expect from the math.
+
+Time to do something more closer to the real world.
+
+## Example: American College Football Dataset
