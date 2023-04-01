@@ -202,12 +202,10 @@ The best result I got overall was over $0.9$ ARI with a $k$ value of $7$. While 
 
 Technical note: In the AMI/ARI calculation, the nodes that were not clustered by HDBSCAN were treated as their own cluster. This means the results are slightly skewed by this, and should be a bit better if adjusted properly.
 
-In this run, $k=8$ was the winner with the highest ARI. Here's the comparison of ground truth against the HDBSCAN clustering. HDBSCAN identified 10 clusters out of the true 12 communities. The red nodes in the HDBSCAN plot represent nodes that HDBSCAN refused to cluster. It's worth noting that 5 out of the 6 unclustered points in this example were part of the "anomalous" set of points.
-
-$k=8$ Ground Truth:
+In this run, $k=8$ was the winner with the highest ARI. Here's the comparison of ground truth against the HDBSCAN clustering. HDBSCAN identified 10 clusters out of the true 12 communities. The red nodes in the HDBSCAN plot represent nodes that HDBSCAN refused to cluster. It's worth noting that 5 out of the 6 unclustered points in this example were part of the "anomalous" set of points. Here's $k=8$ coloured by ground truth:
 <img src="images/football_8_ground_truth.png">
 
-$k=8$ HDBSCAN with  AMI: 0.8622791241716478, ARI:0.8624666841407586
+Here's the $k=8$ HDBSCAN clusters with  AMI: 0.8622791241716478, ARI:0.8624666841407586
 <img src="images/football_8_hdbscan.png">
 
 
