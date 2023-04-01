@@ -6,7 +6,7 @@ In this experiment, I'm interested in UMAP as a graph embedding (clustering) alg
 
 The goal of this experiment is **not** to figure out what UMAP(+HDBSCAN) **should** do as a graph algorithm, but to quantify what it already does do and establish baselines before messing with anything. Any attempts to improve the algorithm in the graph setting should then be expected to outperform these baselines. Since there are no mathematical obstructions to using UMAP on graphs, it will be interesting to see how closely the code aligns with the math. I don't expect this to be perfect, since UMAP was designed and optimized for dimension reduction on vector spaces, and not on a discrete object like a graph. I'm hoping to pick some examples that will help us see the gaps between what it was designed to do and what it can do, and eventually, help to determine what it *should* do, both on graphs and in the context of learning from it to improve high dimensional clustering.
 
-Because of the simplicity of these examples, I don't expect any of this to be new to the experts, but it's a way for me to build intuition, find gotchas that would impact results down the line, and share with others who are starting out on thinking about this since I don't see these examples written down already.
+Because of the simplicity of these examples, it's a way for me to build intuition, find gotchas that would impact results down the line, and share with others who are also starting to think about these things since I don't see these examples written down already.
 
 ## Adjacency as Similarity on Simple Graphs
 In my initial foray into this, I'm picking the simplest examples I can think of. So first off, let $X$ be a simple graph. Define the distance/similarity on the graph by adjacency. That is: $d(x, y) = 1$ if $x$ is adjacent to $y$, $d(x, x) = 0$ and $d(x, y) = \infty$ otherwise. Intuition suggests this is a reasonable thing to do, since the basic building block of a graph is to say that $x$ and $y$ are related (aka. similar) if there is an edge connecting them. In this way, we are communicating to UMAP to consider two nodes similar if they are adjacent.
@@ -16,7 +16,7 @@ Mathematically (as far as I understand at the moment), I'd expect the steps $X \
 1. $\bf{X \rightarrow U(X)}$: For a node $x$, if $x$ has degree less than $k$, then $x$ has an outgoing edge to each of its neighbours in $U(X)$. If $x$ has degree $k$ or higher, then we pick $k-1$ of its neighbours (by definition in UMAP, $x$ is considered its own nearest neighbour), and $x$ has an outgoing edge to each of these $k-1$ neighbours in $U(X)$. There is no canonical way to break ties between neighbours, so for now, assume that the choice of of the $k-1$ subset of neighbours aside from myself is random.
 1. **$\bf{U(X) \rightarrow V(X)}$:** We'll highlight the two possible extremes here. If we combine edges via fuzzy union, then we are dropping the direction on edges, that is, there is an edge between $x$ and $y$ if $x \rightarrow y$ or $y \rightarrow x$. If we combine edges via fuzzy intersection, then we only keep bidirectional edges, that is, there is an edge between $x$ and $y$ if $x \rightarrow y$ and $y \rightarrow x$.
 
-In short, $V(X)$ is a subgraph of $X$ with same nodes, and where the parameter $k$ mediates which edges of $X$ are kept in $V(X)$. In this way, the parameter $k$ acts like a threshold that treats nodes with degree at least $k$ differently that nodes with degree less than $k$, that is, nodes with degree $k$ and more can be considered *high degree nodes*. From what I understand, it is not unusual with graph algorithms to treat high degree nodes differently than lower degree nodes, lest the high degree nodes dominate the result of an embedding/clustering.
+In short, $V(X)$ is a subgraph of $X$ with the same nodes, and where the parameter $k$ mediates which edges of $X$ are kept in $V(X)$. In this way, the parameter $k$ acts like a threshold that treats nodes with degree at least $k$ differently that nodes with degree less than $k$, that is, nodes with degree $k$ and more can be considered *high degree nodes*. From what I understand, it is not unusual with graph algorithms to treat high degree nodes differently than lower degree nodes, lest the high degree nodes dominate the result of an embedding/clustering.
 
 With this choice of $d$, the uniform local density assumption of UMAP translates to uniform degree, that is, assumming that every node has "local" degree $k$.
 
@@ -28,12 +28,12 @@ Abstracting this away from the UMAP infrastructure, the algorithm (assuming fuzz
 
 **Question:** Is there an existing graph embedding/layout algorithm that does this? Basically this adds a pre-processing step before the layout step to reduce the contribution of high-degree nodes before doing the layout. If not exactly this, something similar?
 
-It's also worth noting that by mimicking the generally low value of $k$ in UMAP, $k$ can be low enough that the default settings could often make every node a high-degree node.
+It's also worth noting that by mimicking the generally low value of $k$ in UMAP, $k$ can be low enough that every node is a high-degree node. When all nodes are "high degree", lower degree nodes contribute proportionally more of their edges to $V(X)$ than higher degree nodes.
+
+Note: In all of the following examples we'll be following the `metric='precomputed'` code path by handing UMAP a precomputed distance matrix, as that is the easiest way to play these games at the moment, and this choice does impact how UMAP behaves in some ways.
 
 ### Example: $n$-complete graph
 Let's check what happens when we try to apply this to an $n$-complete graph in code. Topologically, this represents the 1-skeleton of an $n$-simplex, making it a natural starting place from the point of view of the theoretical backing for UMAP.
-
-Note: In all of the following examples we'll be following the `metric='precomputed'` code path by handing UMAP a precomputed distance matrix, as that is the easiest way to play these games at the moment, and this choice does impact how UMAP behaves in some ways.
 
 More details and the supporting computations for these observations are in Notebook 15-UMAP-on-graphs-1-complete-graph.ipynb.
 
@@ -71,7 +71,7 @@ Here are a couple of other options for how to break ties for the nearest neighbo
 * Another option is to keep all of the neighbours from the tie. In the case of an $n$-simplex, $X \rightarrow V(X)$ will always be the identity. This likely adds too much computational complexity in the extreme cases (like this one) and keeps too much information as we're not doing anything to select only local information. This is probably reasonable and fine in cases with very few ties, but unreasonable when there are highly connected objects like an $n$-simplex in the data (where $k$ is smaller than $n$).
 * Another option is to leave out all of the neighbours that are tied. In the case of an $n$-simplex, then $V(X)$ is a completely disconnected graph on $n$-nodes. This retains no connection information from a highly connected object, so is also likely not what we want in cases where there are a lot of ties for $k^{th}$ nearest neighbour. Since UMAP depends on having at least a first neighbour, this could completely break in other ways as well (which I haven't tested out). As with the previous case, this is likely ok and maybe even what we want when there are very few ties, but will be problematic when there exist a lot of ties.
 
-Every other option is something between these two extremes. Randomly filling out the $k$ neighbours from the tied choices seems like a reasonable solution to this and doesn't add computational complexity to latter stages of the algorithm since everything has the right number of neighbours. Furthermore, this seems to give a nice and reasonable result on the $n$-simplex.
+Every other option is something between these two extremes. Randomly filling out the $k$ neighbours from the tied choices seems like a reasonable solution to this for the moment and doesn't add computational complexity to latter stages of the algorithm since everything has the right number of neighbours. Furthermore, this seems to give a nice and reasonable result on the $n$-simplex.
 
 ### Example: Another toy example
 
@@ -130,8 +130,89 @@ $V(X)$
 
 Note that the same mean degree for $R(X)$ and $V(X)$ confirms that we removed the correct number of edges each time.
 
-While this is only an anecdotal comparison, it's enough to start to get a sense of some of what's going on. Something interesting happens with the degree distribution, in particular, the UMAP case keeps the variance of the degree distribution lower than random removal of edges. This sounds obvious in retrospect as UMAP is trying to give every node  of $V(X)$ a fuzzy degree $k$, and is consistent with the idea that in this case, uniform local density translates to uniform degree. In other words, I haven't botched the code too badly anwhere as the results are consistent with what I'd expect from the math.
-
-Time to do something more closer to the real world.
+While this is only a single comparison, it's enough to start to get a sense of some of what's going on. Something interesting happens with the degree distribution, in particular, the UMAP case keeps the variance of the degree distribution lower than random removal of edges. This sounds obvious in retrospect as UMAP is trying to give every node  of $V(X)$ a fuzzy degree $k$, and is consistent with the idea that in this case, uniform local density translates to uniform degree. In other words, I haven't botched the code too badly anwhere as the results are consistent with what I'd expect from the math.
 
 ## Example: American College Football Dataset
+
+In this example, we look at a small standard benchmark dataset for community detection, American College Football Dataset, as a way to start to look at clustering results.
+
+The graph consists of 115 US college football teams (nodes) playing games (edges).
+
+Teams are part of 12 conferences (the 'communities'):
+
+* 0 = Atlantic Coast
+* 1 = Big East
+* 2 = Big Ten
+* 3 = Big Twelve
+* 4 = Conference USA
+* 5 = Independents
+* 6 = Mid-American
+* 7 = Mountain West
+* 8 = Pacific Ten
+* 9 = Southeastern
+* 10 = Sun Belt
+* 11 = Western Athletic
+
+14 teams out of 115 appear as "anomalies" as can be seen in Figure 5 of the reference paper by Girvan and Newman [^1], namely:
+
+* 5 teams in #5 conference (Independent) play teams in other conferences (green triangles in plot below)
+* 7 teams in #10 conference (Sun Belt) are broken in 2 clumps (pink triangles in plot below)
+* 2 teams from #11 conference play mainly with #10 conference (red triangles below)
+
+<img src="images/football_lfr.png">
+
+This plot was generated using the Fruchterman-Reingold force directed graph layout algorithm that is implemented in igraph.
+
+[^1]: "Community structure in social and biological networks", M. Girvan and M. E. J. Newman PNAS June 11, 2002 99 (12) 7821-7826; https://doi.org/10.1073/pnas.122653799
+
+The degree distribution of the vertices in the football graph is:
+
+<img src="images/football_deg_distribution.png">
+
+Now, we want to look at what happens when we take $X \rightarrow V(X)$ on this graph. When $k=11$, we have that $X \rightarrow V(X)$ is the identity and all the edges have been preserved at that point. For varying $k$ values, we see that cliques are preserved as follows:
+
+<img src="images/football_clique_preservation.png">
+
+It's worth noting that as with many of the results on this network, the clique preservation is sensitive to how the tie-break between neighbours is conducted. In other words, there are noticeable differences between runs when the random seed changes. The resulting differences to $V(X)$ seem to impact the clustering results as well, so I'd expect that there is a subset of edges whose removal have a more significant impact on the downstream results. Further work will be done to take a look at this.
+
+At any rate, as long as $k$ is not too low (i.e. 2, 3, 4) the results of using UMAP for the layout step seem to be relatively good regardless of the tie-break situation.
+
+Let's compare a few plots with different $k$-values using the UMAP embedding to lay out the graph. Vertices are coloured the same as above by the community the node belongs to.
+
+When $k=2$ it doesn't look great. This is not surprising, but it's worth noting.
+<img src="images/football_2_ground_truth.png">
+
+When $k=8$, it seems to looks pretty good, and by the eyeball test, we'd expect this to reasonably well with a density based clustering algorithm like HDBSCAN.
+<img src="images/football_8_ground_truth.png">
+
+When $k=11$, $X = V(X)$ so we're applying the UMAP graph layout directly to the original graph without removing any edges. It also looks pretty good for handing to HDBSCAN.
+<img src="images/football_11_ground_truth.png">
+
+It's worth noting that UMAP generally seems to do well with laying the graph out (no matter what the tie break situation with $k>4$) compared to the reference layout at separating the triangles from the circles, which is what we want when using these kinds of approaches for anomaly detection.
+
+Now, let's try running HDBSCAN on the results. I used AMI and ARI as a way to check how the clustering results turned out. Here's the AMI for varying $k$ values:
+<img src="images/football_AMI.png">
+
+And here are the ARI for varying $k$ values:
+<img src="images/football_ARI.png">
+
+As mentioned before the results can vary quite a bit between the runs, as different tie-breaks for the neighbours lead to different results. Generally speaking, most of the time that I ran this, the best results were for middling $k$ values, although $k=11$ often does quite well. This is anecdotal at the moment and I intend to look at this over multiple runs systematically.
+
+The best result I got overall was over $0.9$ ARI with a $k$ value of $7$. While this is a small toy example, I've seen results in the literature where scoring an ARI over $0.8$ on this dataset was considered relatively good. The combination of UMAP+HDBSCAN here and a big enough $k$ value seems to get "good" results most of the time. It surprised me a bit that an "out-of-the-box" approach where the only parameter I set was `min_cluster_size=3` on HDBSCAN seemed to generally work so well.
+
+Technical note: In the AMI/ARI calculation, the nodes that were not clustered by HDBSCAN were treated as their own cluster. This means the results are slightly skewed by this, and should be a bit better if adjusted properly.
+
+In this run, $k=8$ was the winner with the highest ARI. Here's the comparison of ground truth against the HDBSCAN clustering. HDBSCAN identified 10 clusters out of the true 12 communities. The red nodes in the HDBSCAN plot represent nodes that HDBSCAN refused to cluster. It's worth noting that 5 out of the 6 unclustered points in this example were part of the "anomalous" set of points.
+
+$k=8$ Ground Truth:
+<img src="images/football_8_ground_truth.png">
+
+$k=8$ HDBSCAN with  AMI: 0.8622791241716478, ARI:0.8624666841407586
+<img src="images/football_8_hdbscan.png">
+
+
+Observations from this example:
+
+* In this example, most of the nodes have the same degree, so it's not surprising that the situation can be senstitive to how the tie-breaks for the $k$-th nearest neighbours are done. I'd like to understand what the limitations here are and to quantify when and where the randomized tie-break interferes with the theoretical UMAP stability results. This is a small enough example that it should be possible to clearly identify what choices are particularly bad, and what choices are particularly good, and to quantify the range of possible results. I would imagine that the sensitivity to tie-breaking could be removed using ensemble methods on the $X \rightarrow V(X)$ step to average out the tie-break choices and thus restore stability to the embeddings.
+* This example seems to show that the UMAP graph layout is doing something that is particularly helpful to HDBSCAN. Even when we remove no edges, we get consistently good results. I'd like to understand this better in order to be able to "skip" the layout step and go straight to the clusters. Also, I'd expect that we'd need a much bigger graph to see the consistent benefits of removing edges in the way that UMAP does from $X \rightarrow V(X)$ (big enough that it becomes expensive and slow to use all of the edges).
+* Given that $k$ can be thought of as a "threshold" for high vs. low degree nodes, I'd also expect that the benefit of the way UMAP drops edges to appear in situations where degree distribution follows a power law, like in a social network graph. My guess is that these examples will also be less sensitive to the choice of tie-break. The next examples I'd like to try this with are ABCD graphs to test this out.
